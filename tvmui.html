@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>TVM Calculator — Time Value of Money</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=IBM+Plex+Mono:wght@300;400;500&family=IBM+Plex+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg: #0a0c0f;
+      --surface: #111418;
+      --surface2: #181c22;
+      --border: #1f2530;
+      --accent: #c8a96e;
+      --accent2: #4a9eff;
+      --text: #e8eaf0;
+      --muted: #5a6070;
+      --positive: #3ecf8e;
+      --negative: #f87171;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'IBM Plex Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Grid background */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(var(--border) 1px, transparent 1px),
+        linear-gradient(90deg, var(--border) 1px, transparent 1px);
+      background-size: 48px 48px;
+      opacity: 0.4;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .wrapper {
+      position: relative;
+      z-index: 1;
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 0 24px 80px;
+    }
+
+    /* HEADER */
+    header {
+      border-bottom: 1px solid var(--border);
+      padding: 32px 0 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      margin-bottom: 48px;
+      animation: fadeDown 0.6s ease both;
+    }
+
+    .logo-block .eyebrow {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.2em;
+      color: var(--accent);
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .logo-block h1 {
+      font-family: 'DM Serif Display', serif;
+      font-size: clamp(28px, 5vw, 42px);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      line-height: 1;
+    }
+
+    .logo-block h1 span { color: var(--accent); font-style: italic; }
+
+    .header-meta {
+      text-align: right;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.8;
+    }
+
+    /* TAB NAV */
+    .tabs {
+      display: flex;
+      gap: 0;
+      margin-bottom: 40px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      overflow: hidden;
+      animation: fadeUp 0.6s 0.1s ease both;
+    }
+
+    .tab-btn {
+      flex: 1;
+      padding: 16px 24px;
+      background: var(--surface);
+      border: none;
+      color: var(--muted);
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 12px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: all 0.2s;
+      position: relative;
+    }
+
+    .tab-btn:not(:last-child) { border-right: 1px solid var(--border); }
+
+    .tab-btn.active {
+      background: var(--surface2);
+      color: var(--accent);
+    }
+
+    .tab-btn.active::after {
+      content: '';
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      height: 2px;
+      background: var(--accent);
+    }
+
+    .tab-btn:hover:not(.active) { color: var(--text); background: var(--surface2); }
+
+    /* PANELS */
+    .panel { display: none; animation: fadeUp 0.4s ease both; }
+    .panel.active { display: block; }
+
+    /* LAYOUT */
+    .calc-layout {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+    }
+
+    @media (max-width: 700px) { .calc-layout { grid-template-columns: 1fr; } }
+
+    /* CARD */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    .card-header {
+      padding: 20px 24px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .card-title {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .card-badge {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 10px;
+      padding: 3px 8px;
+      border-radius: 2px;
+      background: rgba(200, 169, 110, 0.1);
+      color: var(--accent);
+      border: 1px solid rgba(200, 169, 110, 0.25);
+    }
+
+    .card-body { padding: 24px; }
+
+    /* INPUTS */
+    .field { margin-bottom: 20px; }
+
+    .field label {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 8px;
+    }
+
+    .field label span {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text);
+    }
+
+    .field label .hint {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 10px;
+      color: var(--muted);
+    }
+
+    .input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .input-wrap .prefix {
+      position: absolute;
+      left: 12px;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 13px;
+      color: var(--muted);
+      pointer-events: none;
+    }
+
+    .input-wrap input {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      color: var(--text);
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 14px;
+      padding: 10px 12px 10px 28px;
+      outline: none;
+      transition: border-color 0.2s;
+      appearance: textfield;
+    }
+
+    .input-wrap input:focus { border-color: var(--accent); }
+    .input-wrap input::-webkit-inner-spin-button { -webkit-appearance: none; }
+
+    .select-wrap select {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      color: var(--text);
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 14px;
+      padding: 10px 12px;
+      outline: none;
+      cursor: pointer;
+      transition: border-color 0.2s;
+    }
+
+    .select-wrap select:focus { border-color: var(--accent); }
+
+    /* FORMULA BOX */
+    .formula-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      border-radius: 4px;
+      padding: 16px 18px;
+      margin-bottom: 20px;
+    }
+
+    .formula-label {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 10px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      margin-bottom: 10px;
+    }
+
+    .formula-eq {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 13px;
+      color: var(--accent);
+      line-height: 1.6;
+    }
+
+    .formula-vars {
+      margin-top: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .formula-var {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 10px;
+      color: var(--muted);
+      padding: 2px 8px;
+      background: rgba(255,255,255,0.03);
+      border-radius: 2px;
+      border: 1px solid var(--border);
+    }
+
+    /* CALC BUTTON */
+    .calc-btn {
+      width: 100%;
+      padding: 14px;
+      background: var(--accent);
+      color: #0a0c0f;
+      border: none;
+      border-radius: 4px;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: all 0.2s;
+      margin-top: 4px;
+    }
+
+    .calc-btn:hover { background: #d4b87a; transform: translateY(-1px); }
+    .calc-btn:active { transform: translateY(0); }
+
+    /* RESULT CARD */
+    .result-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+      grid-column: 1 / -1;
+      display: none;
+      animation: fadeUp 0.4s ease both;
+    }
+
+    .result-card.visible { display: block; }
+
+    .result-header {
+      padding: 16px 24px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .result-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--positive);
+      box-shadow: 0 0 10px var(--positive);
+      animation: pulse 2s infinite;
+    }
+
+    .result-header-text {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .result-body {
+      padding: 32px 24px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 24px;
+      align-items: start;
+    }
+
+    .result-main { grid-column: span 1; }
+
+    .result-label {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 10px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.15em;
+      margin-bottom: 8px;
+    }
+
+    .result-value {
+      font-family: 'DM Serif Display', serif;
+      font-size: clamp(32px, 5vw, 48px);
+      color: var(--positive);
+      letter-spacing: -0.02em;
+      line-height: 1;
+    }
+
+    .result-breakdown {
+      border-left: 1px solid var(--border);
+      padding-left: 24px;
+    }
+
+    .breakdown-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.04);
+      font-size: 13px;
+    }
+
+    .breakdown-row:last-child { border-bottom: none; }
+    .breakdown-row .bk-label { color: var(--muted); }
+    .breakdown-row .bk-val {
+      font-family: 'IBM Plex Mono', monospace;
+      color: var(--text);
+    }
+
+    .result-formula {
+      padding: 16px 24px;
+      border-top: 1px solid var(--border);
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 12px;
+      color: var(--muted);
+      background: rgba(0,0,0,0.2);
+    }
+
+    .result-formula strong { color: var(--accent); }
+
+    /* ERROR */
+    .error-msg {
+      display: none;
+      padding: 12px 16px;
+      background: rgba(248, 113, 113, 0.08);
+      border: 1px solid rgba(248, 113, 113, 0.25);
+      border-radius: 4px;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 12px;
+      color: var(--negative);
+      margin-bottom: 16px;
+    }
+
+    .error-msg.show { display: block; }
+
+    /* GLOSSARY */
+    .glossary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 16px;
+      margin-top: 32px;
+      animation: fadeUp 0.5s 0.1s ease both;
+    }
+
+    .gloss-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 20px;
+    }
+
+    .gloss-term {
+      font-family: 'DM Serif Display', serif;
+      font-size: 20px;
+      color: var(--accent);
+      margin-bottom: 6px;
+    }
+
+    .gloss-ticker {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 10px;
+      color: var(--muted);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+
+    .gloss-def {
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.65;
+    }
+
+    /* SECTION TITLE */
+    .section-title {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 20px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    /* ANIMATIONS */
+    @keyframes fadeDown {
+      from { opacity: 0; transform: translateY(-16px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    /* COMPOUNDING INFO */
+    .info-banner {
+      background: rgba(74, 158, 255, 0.06);
+      border: 1px solid rgba(74, 158, 255, 0.15);
+      border-radius: 4px;
+      padding: 12px 16px;
+      font-size: 12px;
+      color: #7ab8ff;
+      font-family: 'IBM Plex Mono', monospace;
+      margin-bottom: 20px;
+      line-height: 1.6;
+    }
+  </style>
+</head>
+<body>
+<div class="wrapper">
+
+  <header>
+    <div class="logo-block">
+      <div class="eyebrow">Financial Mathematics</div>
+      <h1>TVM <span>Calculator</span></h1>
+    </div>
+    <div class="header-meta">
+      Time Value of Money<br>
+      FV &amp; PV Engine<br>
+      <span style="color:var(--accent)">v1.0</span>
+    </div>
+  </header>
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('fv', this)">Future Value (FV)</button>
+    <button class="tab-btn" onclick="switchTab('pv', this)">Present Value (PV)</button>
+    <button class="tab-btn" onclick="switchTab('glossary', this)">Concepts &amp; Formulae</button>
+  </div>
+
+  <!-- ─── FUTURE VALUE ─── -->
+  <div id="tab-fv" class="panel active">
+    <div class="calc-layout">
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Input Parameters</div>
+          <div class="card-badge">FV</div>
+        </div>
+        <div class="card-body">
+          <div class="error-msg" id="fv-error"></div>
+          <div class="info-banner">
+            Future Value answers: <em>What will my money be worth later?</em><br>
+            Money today is worth more than the same amount in the future.
+          </div>
+
+          <div class="formula-box">
+            <div class="formula-label">Formula</div>
+            <div class="formula-eq">FV = PV × (1 + r/n)^(n×t)</div>
+            <div class="formula-vars">
+              <span class="formula-var">PV = Present Value</span>
+              <span class="formula-var">r = Annual Rate</span>
+              <span class="formula-var">n = Compounding Freq.</span>
+              <span class="formula-var">t = Time (years)</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <label><span>Present Value (PV)</span><span class="hint">Initial amount</span></label>
+            <div class="input-wrap">
+              <span class="prefix">$</span>
+              <input type="number" id="fv-pv" placeholder="10000" min="0" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label><span>Annual Interest Rate (r)</span><span class="hint">In percent %</span></label>
+            <div class="input-wrap">
+              <span class="prefix">%</span>
+              <input type="number" id="fv-rate" placeholder="7" min="0" step="0.01"/>
+            </div>
+          </div>
+
+          <div class="field">
+            <label><span>Time Period (t)</span><span class="hint">In years</span></label>
+            <div class="input-wrap">
+              <span class="prefix">yr</span>
+              <input type="number" id="fv-time" placeholder="10" min="0" step="0.5"/>
+            </div>
+          </div>
+
+          <div class="field">
+            <label><span>Compounding Frequency (n)</span></label>
+            <div class="select-wrap">
+              <select id="fv-comp">
+                <option value="1">Annually (1×/year)</option>
+                <option value="2">Semi-Annually (2×/year)</option>
+                <option value="4">Quarterly (4×/year)</option>
+                <option value="12" selected>Monthly (12×/year)</option>
+                <option value="365">Daily (365×/year)</option>
+                <option value="continuous">Continuous</option>
+              </select>
+            </div>
+          </div>
+
+          <button class="calc-btn" onclick="calcFV()">Calculate Future Value →</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Result &amp; Interpretation</div>
+        </div>
+        <div class="card-body" style="padding:0;">
+          <div id="fv-result" class="result-card visible" style="border:none;">
+            <div class="result-body" id="fv-result-body" style="min-height:240px; align-items:center; justify-content:center;">
+              <div style="text-align:center; color:var(--muted); font-family:'IBM Plex Mono',monospace; font-size:12px;">
+                Enter values and calculate to see results
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ─── PRESENT VALUE ─── -->
+  <div id="tab-pv" class="panel">
+    <div class="calc-layout">
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Input Parameters</div>
+          <div class="card-badge">PV</div>
+        </div>
+        <div class="card-body">
+          <div class="error-msg" id="pv-error"></div>
+          <div class="info-banner">
+            Present Value answers: <em>What is a future sum worth today?</em><br>
+            Used in DCF, bond pricing, and investment appraisal.
+          </div>
+
+          <div class="formula-box">
+            <div class="formula-label">Formula</div>
+            <div class="formula-eq">PV = FV / (1 + r/n)^(n×t)</div>
+            <div class="formula-vars">
+              <span class="formula-var">FV = Future Value</span>
+              <span class="formula-var">r = Discount Rate</span>
+              <span class="formula-var">n = Compounding Freq.</span>
+              <span class="formula-var">t = Time (years)</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <label><span>Future Value (FV)</span><span class="hint">Target amount</span></label>
+            <div class="input-wrap">
+              <span class="prefix">$</span>
+              <input type="number" id="pv-fv" placeholder="20000" min="0"/>
+            </div>
+          </div>
+
+          <div class="field">
+            <label><span>Discount Rate (r)</span><span class="hint">In percent %</span></label>
+            <div class="input-wrap">
+              <span class="prefix">%</span>
+              <input type="number" id="pv-rate" placeholder="7" min="0" step="0.01"/>
+            </div>
+          </div>
+
+          <div class="field">
+            <label><span>Time Period (t)</span><span class="hint">In years</span></label>
+            <div class="input-wrap">
+              <span class="prefix">yr</span>
+              <input type="number" id="pv-time" placeholder="10" min="0" step="0.5"/>
+            </div>
+          </div>
+
+          <div class="field">
+            <label><span>Compounding Frequency (n)</span></label>
+            <div class="select-wrap">
+              <select id="pv-comp">
+                <option value="1">Annually (1×/year)</option>
+                <option value="2">Semi-Annually (2×/year)</option>
+                <option value="4">Quarterly (4×/year)</option>
+                <option value="12" selected>Monthly (12×/year)</option>
+                <option value="365">Daily (365×/year)</option>
+                <option value="continuous">Continuous</option>
+              </select>
+            </div>
+          </div>
+
+          <button class="calc-btn" onclick="calcPV()">Calculate Present Value →</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Result &amp; Interpretation</div>
+        </div>
+        <div class="card-body" style="padding:0;">
+          <div id="pv-result" class="result-card visible" style="border:none;">
+            <div class="result-body" id="pv-result-body" style="min-height:240px; align-items:center; justify-content:center;">
+              <div style="text-align:center; color:var(--muted); font-family:'IBM Plex Mono',monospace; font-size:12px;">
+                Enter values and calculate to see results
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ─── GLOSSARY ─── -->
+  <div id="tab-glossary" class="panel">
+    <div class="section-title">Core Concepts &amp; Formulae</div>
+
+    <div class="glossary-grid">
+      <div class="gloss-card">
+        <div class="gloss-term">Time Value of Money</div>
+        <div class="gloss-ticker">TVM · Foundational Concept</div>
+        <div class="gloss-def">A dollar today is worth more than a dollar tomorrow. Money has earning potential over time due to its capacity to generate interest or returns. This principle underpins virtually all of modern finance.</div>
+      </div>
+
+      <div class="gloss-card">
+        <div class="gloss-term">Future Value</div>
+        <div class="gloss-ticker">FV · Compounding</div>
+        <div class="gloss-def">
+          The value of a current asset at a specified date in the future, based on an assumed rate of growth.
+          <br><br>
+          <span style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--accent)">
+            FV = PV × (1 + r/n)^(n·t)<br>
+            FV = PV × e^(r·t) <span style="color:var(--muted)">[continuous]</span>
+          </span>
+        </div>
+      </div>
+
+      <div class="gloss-card">
+        <div class="gloss-term">Present Value</div>
+        <div class="gloss-ticker">PV · Discounting</div>
+        <div class="gloss-def">
+          The current value of a future sum of money, discounted at an appropriate rate. Core to DCF valuation, bond pricing, and capital budgeting.
+          <br><br>
+          <span style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--accent)">
+            PV = FV / (1 + r/n)^(n·t)<br>
+            PV = FV × e^(−r·t) <span style="color:var(--muted)">[continuous]</span>
+          </span>
+        </div>
+      </div>
+
+      <div class="gloss-card">
+        <div class="gloss-term">Discount Rate</div>
+        <div class="gloss-ticker">r · Opportunity Cost</div>
+        <div class="gloss-def">The interest rate used to discount future cash flows back to present value. Reflects opportunity cost of capital, risk, and inflation. In corporate finance, often set to WACC.</div>
+      </div>
+
+      <div class="gloss-card">
+        <div class="gloss-term">Compounding</div>
+        <div class="gloss-ticker">n · Frequency Effect</div>
+        <div class="gloss-def">Earning interest on previously earned interest. More frequent compounding (daily vs annually) yields slightly higher effective returns. Continuous compounding uses <em>e</em> (Euler's number ≈ 2.718).</div>
+      </div>
+
+      <div class="gloss-card">
+        <div class="gloss-term">Effective Annual Rate</div>
+        <div class="gloss-ticker">EAR · True Return</div>
+        <div class="gloss-def">
+          The actual annual return after accounting for compounding frequency. Allows true comparison across instruments with different compounding schedules.
+          <br><br>
+          <span style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--accent)">
+            EAR = (1 + r/n)^n − 1
+          </span>
+        </div>
+      </div>
+
+      <div class="gloss-card">
+        <div class="gloss-term">Opportunity Cost</div>
+        <div class="gloss-ticker">Finance · Core Principle</div>
+        <div class="gloss-def">The return foregone by choosing one investment over the next best alternative. This is why we discount future cash flows — money tied up elsewhere has an implicit cost.</div>
+      </div>
+
+      <div class="gloss-card">
+        <div class="gloss-term">Rule of 72</div>
+        <div class="gloss-ticker">Heuristic · Doubling Time</div>
+        <div class="gloss-def">
+          A quick mental math shortcut: divide 72 by the annual interest rate to estimate how many years it takes to double an investment.
+          <br><br>
+          <span style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--accent)">
+            Doubling Time ≈ 72 / r%
+          </span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  // ─── TAB SWITCHING ─────────────────────────────────────────
+  function switchTab(id, btn) {
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('tab-' + id).classList.add('active');
+    btn.classList.add('active');
+  }
+
+  // ─── FORMATTING ────────────────────────────────────────────
+  function fmt(n) {
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency', currency: 'USD',
+      minimumFractionDigits: 2, maximumFractionDigits: 2
+    }).format(n);
+  }
+
+  function fmtPct(n) { return n.toFixed(4) + '%'; }
+
+  function compLabel(n) {
+    const labels = {1:'Annually',2:'Semi-Annually',4:'Quarterly',12:'Monthly',365:'Daily','continuous':'Continuously'};
+    return labels[n] || n + '×/year';
+  }
+
+  // ─── FUTURE VALUE ──────────────────────────────────────────
+  function calcFV() {
+    const errEl = document.getElementById('fv-error');
+    errEl.classList.remove('show');
+
+    const pv   = parseFloat(document.getElementById('fv-pv').value);
+    const rate = parseFloat(document.getElementById('fv-rate').value);
+    const t    = parseFloat(document.getElementById('fv-time').value);
+    const comp = document.getElementById('fv-comp').value;
+
+    if (isNaN(pv) || isNaN(rate) || isNaN(t) || pv < 0 || rate < 0 || t <= 0) {
+      errEl.textContent = '⚠ Please enter valid positive numbers for all fields.';
+      errEl.classList.add('show');
+      return;
+    }
+
+    const r = rate / 100;
+    let fv, formulaStr, ear;
+
+    if (comp === 'continuous') {
+      fv = pv * Math.exp(r * t);
+      formulaStr = `FV = ${fmt(pv)} × e^(${rate}%/100 × ${t}) = ${fmt(fv)}`;
+      ear = (Math.exp(r) - 1) * 100;
+    } else {
+      const n = parseInt(comp);
+      fv = pv * Math.pow(1 + r / n, n * t);
+      formulaStr = `FV = ${fmt(pv)} × (1 + ${rate}%/${n})^(${n}×${t}) = ${fmt(fv)}`;
+      ear = (Math.pow(1 + r / n, n) - 1) * 100;
+    }
+
+    const interest = fv - pv;
+    const growth   = ((fv / pv) - 1) * 100;
+    const doubTime = 72 / rate;
+
+    renderResult('fv-result-body', {
+      label: 'Future Value',
+      value: fmt(fv),
+      breakdown: [
+        ['Principal (PV)',        fmt(pv)],
+        ['Interest Earned',      fmt(interest)],
+        ['Total Growth',         growth.toFixed(2) + '%'],
+        ['Compounding',          compLabel(comp)],
+        ['Effective Annual Rate',fmtPct(ear)],
+        ['Rule of 72 (Doubling)',doubTime.toFixed(1) + ' years'],
+      ],
+      formula: formulaStr
+    });
+  }
+
+  // ─── PRESENT VALUE ─────────────────────────────────────────
+  function calcPV() {
+    const errEl = document.getElementById('pv-error');
+    errEl.classList.remove('show');
+
+    const fv   = parseFloat(document.getElementById('pv-fv').value);
+    const rate = parseFloat(document.getElementById('pv-rate').value);
+    const t    = parseFloat(document.getElementById('pv-time').value);
+    const comp = document.getElementById('pv-comp').value;
+
+    if (isNaN(fv) || isNaN(rate) || isNaN(t) || fv < 0 || rate < 0 || t <= 0) {
+      errEl.textContent = '⚠ Please enter valid positive numbers for all fields.';
+      errEl.classList.add('show');
+      return;
+    }
+
+    const r = rate / 100;
+    let pv, formulaStr, ear, discountFactor;
+
+    if (comp === 'continuous') {
+      pv = fv * Math.exp(-r * t);
+      discountFactor = Math.exp(-r * t);
+      formulaStr = `PV = ${fmt(fv)} × e^(−${rate}%/100 × ${t}) = ${fmt(pv)}`;
+      ear = (Math.exp(r) - 1) * 100;
+    } else {
+      const n = parseInt(comp);
+      discountFactor = 1 / Math.pow(1 + r / n, n * t);
+      pv = fv * discountFactor;
+      formulaStr = `PV = ${fmt(fv)} / (1 + ${rate}%/${n})^(${n}×${t}) = ${fmt(pv)}`;
+      ear = (Math.pow(1 + r / n, n) - 1) * 100;
+    }
+
+    const discount = fv - pv;
+    const discPct  = (discount / fv) * 100;
+
+    renderResult('pv-result-body', {
+      label: 'Present Value',
+      value: fmt(pv),
+      breakdown: [
+        ['Future Value (FV)',     fmt(fv)],
+        ['Total Discounted',     fmt(discount)],
+        ['Discount (%)',         discPct.toFixed(2) + '%'],
+        ['Discount Factor',      discountFactor.toFixed(6)],
+        ['Compounding',          compLabel(comp)],
+        ['Effective Disc. Rate', fmtPct(ear)],
+      ],
+      formula: formulaStr
+    });
+  }
+
+  // ─── RENDER ────────────────────────────────────────────────
+  function renderResult(containerId, data) {
+    const el = document.getElementById(containerId);
+    el.style.display = 'grid';
+    el.style.gridTemplateColumns = '1fr 1fr';
+    el.style.gap = '24px';
+    el.style.padding = '28px 24px';
+
+    const rows = data.breakdown.map(([l,v]) => `
+      <div class="breakdown-row">
+        <span class="bk-label">${l}</span>
+        <span class="bk-val">${v}</span>
+      </div>`).join('');
+
+    el.innerHTML = `
+      <div class="result-main">
+        <div class="result-label">${data.label}</div>
+        <div class="result-value">${data.value}</div>
+      </div>
+      <div class="result-breakdown">${rows}</div>
+      <div style="grid-column:1/-1;border-top:1px solid var(--border);padding-top:16px;
+                  font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--muted);">
+        <span style="color:var(--accent);margin-right:8px;">≡</span>${data.formula}
+      </div>
+    `;
+
+    // Animate value
+    el.querySelector('.result-value').style.animation = 'none';
+    setTimeout(() => {
+      el.querySelector('.result-value').style.animation = 'fadeUp 0.4s ease both';
+    }, 10);
+  }
+
+  // Allow Enter key
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      const active = document.querySelector('.panel.active');
+      if (active.id === 'tab-fv') calcFV();
+      else if (active.id === 'tab-pv') calcPV();
+    }
+  });
+</script>
+</body>
+</html>
